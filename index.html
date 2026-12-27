@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Balya Kulesi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#8fd0f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root { --ust: env(safe-area-inset-top, 0px); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f4; }
+  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; user-select: none; }
+  #ses { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top) + 10px); right: 10px; border: 0; border-radius: 20px;
+         padding: 8px 14px; font: 600 14px system-ui, sans-serif; background: #fffc; color: #4a3414; }
+  #ana, .panel { position: fixed; inset: 0; overflow: auto; display: flex; box-sizing: border-box;
+                 padding: calc(env(safe-area-inset-top) + 14px) 14px 14px; font-family: system-ui, sans-serif; color: #4a3414; }
+  #ana { z-index: 1; background: #2a1c0c26; }
+  .panel { z-index: 4; background: #2a1c0ccc; }
+  .kart { width: 100%; max-width: 340px; margin: auto; background: #fffaf0f5; border-radius: 22px; padding: 14px 16px;
+          text-align: center; box-shadow: 0 10px 30px #0004; }
+  h2 { margin: 4px 0 8px; font-size: 17px; } h3 { margin: 10px 0 4px; font-size: 14px; }
+  #yildiz { margin: 2px 0; font-weight: 700; font-size: 14px; }
+  .vitrin { padding: 0 14px 12px; overflow: hidden; border: 3px solid #c98a2e; }
+  .baslik { margin: 0 -14px; padding: 10px 14px 0; background: linear-gradient(#6fbdf0, #cdeefb 70%, #9ccf6a 70%, #86bc55); }
+  .baslik h1 { margin: 0; font-size: 34px; font-weight: 900; line-height: 1; color: #fff; letter-spacing: -.5px;
+               text-shadow: 0 2px 0 #7a4a12, 2px 0 0 #7a4a12, -2px 0 0 #7a4a12, 0 -2px 0 #7a4a12, 0 5px 0 #7a4a1255; }
+  .baslik h1 span { color: #ffd23f; }
+  #yildiz { display: inline-block; margin: 9px 0 0; padding: 3px 12px; border-radius: 20px; background: #fffd; font-weight: 800; font-size: 12px; }
+  #secili { height: 76px; } #secili canvas { display: block; margin: 0 auto; width: 84px; height: 76px; }
+  button.genis.oyna { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 22px;
+                      background: linear-gradient(#8ccc52, #5c9a30); box-shadow: 0 5px 0 #3f6e1f; }
+  button.genis.oyna:active { transform: translateY(3px); box-shadow: 0 2px 0 #3f6e1f; }
+  .oyna svg { width: 22px; height: 22px; }
+  .kutu { border: 2px solid #e9d3a8; }
+  .cubuk { height: 6px; margin-top: 6px; border-radius: 4px; background: #00000017; overflow: hidden; }
+  .cubuk i { display: block; height: 100%; background: #6fae3f; }
+  .altmenu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .altmenu button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border: 0; border-radius: 14px;
+                    background: #f5e4bf; color: #4a3414; font: 700 12px system-ui, sans-serif; box-shadow: 0 3px 0 #d9bd85; }
+  .altmenu svg { width: 22px; height: 22px; }
+  button.genis { display: block; width: 100%; border: 0; border-radius: 16px; padding: 12px; margin-top: 8px;
+                 font: 800 16px system-ui, sans-serif; background: #f5e4bf; color: #4a3414; }
+  button.genis.ana { background: #6fae3f; color: #fff; font-size: 20px; }
+  .ikili { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #hedef { margin-top: 8px; padding: 7px 10px; border-radius: 14px; background: #fff0c2; font-size: 13px; }
+  #hedef.tamam { background: #e2f3d4; }
+  #seri { margin-top: 12px; padding: 6px 8px; border-radius: 14px; background: #fff; font-size: 13px; }
+  .gunler { display: flex; gap: 4px; margin-top: 5px; }
+  .gunler span { flex: 1; padding: 4px 0; border-radius: 8px; background: #eee6d2; color: #8a7a5c; font-weight: 700; }
+  .gunler span.dolu { background: #ffc814; color: #4a2a00; }
+  #rekorlar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #rekorlar div { border: 2px solid #e9d3a8; border-radius: 12px; padding: 5px 2px; background: #fff; font-size: 11px; }
+  #rekorlar b { display: block; font-size: 19px; }
+  .izgara { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .izgara button { border: 2px solid #e9d3a8; border-radius: 14px; background: #fff; padding: 6px;
+                  font: 600 13px system-ui, sans-serif; color: inherit; }
+  .izgara button[aria-pressed="true"] { border-color: #6fae3f; background: #eef8e4; }
+  .izgara button:disabled { opacity: .5; }
+  .izgara canvas { display: block; width: 80px; height: 72px; margin: 0 auto; }
+  #sifirla { color: #a3342a; }
+  #modlar button { display: grid; grid-template-columns: 46px 1fr; column-gap: 10px; align-items: center; width: 100%; margin-top: 8px;
+                   padding: 9px 10px; border: 2px solid #e9d3a8; border-radius: 16px; background: #fff; color: inherit;
+                   font: 12px/1.35 system-ui, sans-serif; text-align: left; box-shadow: 0 3px 0 #e9d3a8; }
+  #modlar .simge { grid-row: span 3; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: #fff; }
+  #modlar .simge svg { width: 28px; height: 28px; }
+  .simge.classic { background: #e0a92e; } .simge.daily { background: #4f9bd9; } .simge.time { background: #e0663f; } .simge.master { background: #7b5ab5; }
+  #modlar b { font-size: 16px; } #modlar small { font-weight: 700; color: #8a6a2c; }
+  #modlar button:disabled { opacity: .5; }
+  #paylas { position: fixed; z-index: 1; left: calc(50% - 165px); width: 160px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 16px; white-space: nowrap; }
+  #paylas:not([hidden]) ~ #anasayfa { left: calc(50% + 5px); transform: none; width: 160px; } /* yan yana */
+  .not { margin: 10px 0 0; font-size: 12px; line-height: 1.5; }
+  #anasayfa { position: fixed; z-index: 1; left: 50%; transform: translateX(-50%); width: 180px;
+              bottom: calc(env(safe-area-inset-bottom) + 18px); }
+  #ana[hidden], .panel[hidden], #anasayfa[hidden], #paylas[hidden], #paylasMod[hidden], #ses[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="oyun" aria-label="Balya Kulesi: balyayı bırakmak için dokun"></canvas>
+<button id="ses" type="button" hidden>Ses: açık</button>
+<main id="ana">
+  <div class="kart vitrin">
+    <header class="baslik">
+      <h1>Balya <span>Kulesi</span></h1>
+      <p id="yildiz"></p>
+      <div id="secili"></div>
+    </header>
+    <button id="oyna" class="genis ana oyna" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Oyna</button>
+    <div id="seri" class="kutu"></div>
+    <div id="hedef" class="kutu"></div>
+    <h3>Klasik rekorların</h3>
+    <div id="rekorlar"></div>
+    <nav class="altmenu">
+      <button id="koyunlar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Hayvanlar</button>
+      <button id="paylasOyun" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg><span id="paylasYazi">Paylaş</span></button>
+      <button id="ayarlar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>Ayarlar</button>
+    </nav>
+  </div>
+</main>
+<button id="paylas" class="genis ana" type="button" hidden>Skoru paylaş</button>
+<button id="anasayfa" class="genis" type="button" hidden>Ana sayfa</button>
+<div id="modPanel" class="panel" role="dialog" aria-modal="true" aria-label="Oyun modu" hidden>
+  <div class="kart">
+    <h2>Oyun modu seç</h2>
+    <div id="modlar"></div>
+    <button id="paylasMod" class="genis" type="button" hidden></button>
+    <button id="modKapat" class="genis ana" type="button">Geri</button>
+  </div>
+</div>
+<div id="panel" class="panel" role="dialog" aria-modal="true" aria-label="Hayvanlar" hidden>
+  <div class="kart">
+    <h2>Koyunlar</h2>
+    <p class="not" style="margin:0 0 10px">Toplam yıldızın arttıkça sırayla ortaya çıkarlar.</p>
+    <div id="liste" class="izgara"></div>
+    <h2 style="margin-top:14px">Keçiler</h2>
+    <p class="not" style="margin:0 0 8px">Bütün koyunlardan sonra gelirler.</p>
+    <div id="keciler" class="izgara"></div>
+    <h2 style="margin-top:14px">Aksesuarlar</h2>
+    <p id="bakiye" class="not" style="margin:0 0 8px"></p>
+    <div id="aksesuarlar" class="izgara"></div>
+    <button id="kapat" class="genis ana" type="button">Geri</button>
+  </div>
+</div>
+<div id="ayarPanel" class="panel" role="dialog" aria-modal="true" aria-label="Ayarlar" hidden>
+  <div class="kart">
+    <h2>Ayarlar</h2>
+    <button id="sesAyar" class="genis" type="button"></button>
+    <button id="titresimAyar" class="genis" type="button"></button>
+    <button id="sifirla" class="genis" type="button">İlerlemeyi sıfırla</button>
+    <h3>Nasıl oynanır?</h3>
+    <p class="not" style="margin:0">Balyayı bırakmak için dokun. Taşan kısım kesilir. Tam ortaya denk getir, üst üste 3 kez yaparsan balya büyür. Altın balya +3, tam oturtursan +8 puan verir; kargayı tam isabetle kovala. Her gün girişte 1, günün görevinde 1 yıldız; 7 gün üst üste girersen 3 yıldız daha.</p>
+    <p class="not">Modlar: Klasik; Günün kulesi (herkese aynı sürprizler, günde 3 hak); Zamana karşı (60 saniye, tam isabet +1 sn, ıskalamak -5 sn); Usta (dar, hızlı, büyüme yok, tam isabet +1 puan). Her modda bronz, gümüş ve altın madalya hedefi vardır. Günün görevi her modda sayılır.</p>
+    <p class="not">Rekorlar ve yıldızlar yalnızca bu cihazda saklanır.</p>
+    <button id="ayarKapat" class="genis ana" type="button">Geri</button>
+  </div>
+</div>
+<script>window.OYUN_LINKI = 'https://avrecepcaylak-cpu.github.io/balya-kulesi/'; // paylaşımlara eklenir</script>
+<script src="logic.js"></script>
+<script src="progress.js"></script>
+<script src="records.js"></script>
+<script src="modes.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
