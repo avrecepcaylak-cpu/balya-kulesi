@@ -1,6 +1,8 @@
 // Ekran, dokunma, ses ve rekor kaydı. Kurallar logic.js içinde.
 (function () {
-  const L = window.Logic, P = window.Progress, R = window.Records, M = window.Modes;
+  const L = window.Logic, P = window.Progress, R = window.Records, M = window.Modes, J = window.Journey, G = window.Gelir;
+  const $ = (id) => document.getElementById(id);
+  const mapPanel = $('haritaPanel'), choicePanel = $('secimPanel'), levelPanel = $('bolumPanel'), resultPanel = $('sonucPanel'), shopPanel = $('dukkanPanel');
   const modePanel = document.getElementById('modPanel');
   const shareButton = document.getElementById('paylas');
   const shareDailyButton = document.getElementById('paylasMod');
@@ -16,6 +18,10 @@
   const BH = 34;          // balya yüksekliği
   const HOVER = 82;       // kayan balyanın kuleden yüksekliği
   const FALL = 0.12;      // düşme süresi (sn)
+  const HOP_MS = 800;     // bölüm sonunda hedefe zıplama
+  const LOSE_MS = 900;
+  const CATCH_S = 1.1;    // keçinin balyayı yakalama gösterisi (sn)
+  const GOAL_X = 326;
   const GUARD_MS = 300;   // yeni turda ilk dokunuş için bekleme
   const VIEW_W = 440, VIEW_H = 780; // oyun dünyasından geniş: kamera uzaktan bakar
 
@@ -37,12 +43,21 @@
   let mode = 'classic', counted = false, modes = M.parse(null);
   try { modes = M.parse(localStorage.getItem('balyaModlar')); } catch (e) { /* depolama kapalı */ }
 
+  let trip = J.parse(null), levelNo = 1, reward = 0, medal = 0;
+  try { trip = J.parse(localStorage.getItem('balyaYolculuk')); } catch (e) { /* depolama kapalı */ }
+  const level = () => J.LEVELS[levelNo - 1];
+  let wallet = G.parse(null), picked = { keci: true, genis: false, yavas: false, devam: false };
+  try { wallet = G.parse(localStorage.getItem('balyaGelir')); } catch (e) { /* depolama kapalı */ }
+  let shown = false, caught = null, shopBack = null;
+  const testShop = !!(window.location && window.location.port === '8799'); // sahte satın alma yalnızca deneme adresinde
+
   function store(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* depolama kapalı */ }
   }
 
   // Sekme kapanırsa kaybolmasın diye her balyada çağrılır.
   function saveRecords() {
+    if (mode === 'journey') return;
     if (mode !== 'classic') { // her modun rekoru ayrı
       M.record(modes, mode, runDay, L.score(state));
       store('balyaModlar', modes);
@@ -84,7 +99,7 @@
     try { localStorage.setItem('balyaIlerleme', JSON.stringify(progress)); } catch (e) { /* depolama kapalı */ }
   }
 
-  const modeBest = () => (mode === 'classic' ? best : M.bestOf(modes, mode, runDay));
+  const modeBest = () => (mode === 'classic' ? best : mode === 'journey' ? 0 : M.bestOf(modes, mode, runDay));
   const outOfTries = () => mode === 'daily' && !M.triesLeft(modes, runDay);
 
   // Günün ilk girişi: ana sayfada ya da tur başında bir kez.
@@ -102,9 +117,18 @@
     startDayBest = R.summary(days, todayKey(), 0).day;
     counted = false;
     const gain = claimLogin();
-    if (gain) { toast = `Günlük giriş ★ +${gain}`; toastLeft = 2; }
+    if (gain) { toast = `Günlük giriş 🍀 +${gain}`; toastLeft = 2; }
     shareButton.textContent = 'Skoru paylaş';
-    state = L.newGame(mode === 'daily' ? M.seeded(runDay) : Math.random, mode);
+    let def = null;
+    if (mode === 'journey') {
+      const wide = picked.genis && G.use(wallet, 'genis'), slow = picked.yavas && G.use(wallet, 'yavas');
+      if (wide || slow) store('balyaGelir', wallet);
+      const base = level();
+      def = { ...base, width: base.width + (wide ? 30 : 0), slow, helper: levelNo >= J.HELPER_FROM && picked.keci && wallet.items.keci > 0, boosted: wide || slow };
+    }
+    reward = 0; medal = 0; shown = false; caught = null;
+    state = L.newGame(mode === 'daily' ? M.seeded(runDay) : Math.random, mode, def);
+    if (def && def.boosted) state.helped = true;
     pieces = []; flyaway = null; falling = null; overAt = 0; cam = 0; message = ''; messageLeft = 0;
   }
 
@@ -148,8 +172,8 @@
     if (!home.hidden) return;
     wakeAudio();
     if (state.over) {
-      if (performance.now() - overAt >= L.RESTART_MS && !outOfTries()) reset();
-      return;
+      if (mode !== 'journey' && performance.now() - overAt >= L.RESTART_MS && !outOfTries()) reset();
+      return; // yolculukta seçim sonuç ekranından yapılır
     }
     if (performance.now() - startedAt < GUARD_MS) return; // "Yeni oyun"a çift dokunuş
     if (mode === 'daily' && !counted) { // hak ilk balya bırakılırken düşer
@@ -163,8 +187,19 @@
   function finish() {
     overAt = performance.now();
     message = ''; // önceki "Tam isabet!" bitiş ekranında kalmasın
+    if (mode === 'journey') {
+      if (state.won) winLevel();
+      return;
+    }
     if (L.score(state) > startBest) message = 'Yeni rekor!';
     else if (mode === 'classic' && L.score(state) > startDayBest) message = 'Bugünün rekoru!';
+  }
+
+  function winLevel() {
+    medal = J.starsFor(level(), state.perfects, state.helped);
+    reward = J.finish(trip, levelNo, medal);
+    store('balyaYolculuk', trip);
+    if (reward) { progress.stars += reward; save(); }
   }
 
   function land() {
@@ -173,6 +208,15 @@
     const height = state.stack.length * BH;
     const special = state.special;
     const result = L.drop(state);
+    if (result === 'saved') {
+      pieces.push({ x: moving.x, w: moving.w, h: height + BH, v: 0, seed: state.stack.length, gold: special === 'gold' });
+      G.use(wallet, 'keci'); store('balyaGelir', wallet);
+      caught = { t: 0, x: Math.max(60, Math.min(moving.x + moving.w / 2, L.WORLD - 60)), h: height + BH };
+      pieces.pop(); // balyayı keçi tutar
+      tone(440, 0.12, 'triangle'); tone(330, 0.18, 'triangle', 0.1);
+      buzz(40);
+      return;
+    }
     if (result === 'miss') {
       pieces.push({ x: moving.x, w: moving.w, h: height + BH, v: 0, seed: state.stack.length, gold: special === 'gold' });
       tone(160, 0.35, 'sawtooth'); tone(110, 0.5, 'sawtooth', 0.15);
@@ -188,12 +232,12 @@
     save();
     if (result === 'perfect') buzz(20);
     if (dailyDone) {
-      toast = 'Günün görevi tamam! ★ +1';
+      toast = 'Günün görevi tamam! 🍀 +1';
       toastLeft = 2;
       tone(523, 0.15, 'sine', 0.2); tone(1046, 0.3, 'sine', 0.34);
     }
     let surprise = '';
-    if (special === 'gold') surprise = result === 'perfect' ? 'Altın tam isabet! +8' : 'Altın balya! +3';
+    if (special === 'gold') surprise = result !== 'perfect' ? 'Altın balya! +3' : mode === 'journey' ? 'Altın isabet: 2 sayılır!' : 'Altın tam isabet! +8';
     if (special === 'crow') {
       flyaway = { x: moving.x + moving.w / 2, h: height + BH };
       if (result === 'perfect') surprise = 'Karga kaçtı! +2';
@@ -202,7 +246,7 @@
     if (result === 'perfect') {
       const grew = state.stack[state.stack.length - 1].w > moving.w;
       if (!surprise) {
-        message = grew ? 'Balya büyüdü! +1' : state.streak >= 2 ? 'Tam isabet! +1' : 'Tam isabet!';
+        message = mode === 'journey' ? (grew ? 'Balya büyüdü!' : 'Tam isabet!') : grew ? 'Balya büyüdü! +1' : state.streak >= 2 ? 'Tam isabet! +1' : 'Tam isabet!';
         messageLeft = 0.8;
       }
       tone(660, 0.12, 'sine'); tone(880, 0.18, 'sine', 0.08);
@@ -217,7 +261,7 @@
   }
 
   function update(dt, elapsed) {
-    if (!home.hidden && panel.hidden && settingsPanel.hidden && modePanel.hidden && runDay !== todayKey()) showHome();
+    if (!home.hidden && panel.hidden && !anyPanel() && runDay !== todayKey()) showHome();
     clock += dt;
     if (home.hidden) L.tick(state, elapsed);
     if (falling) {
@@ -228,9 +272,11 @@
     }
     if (home.hidden && !falling) L.expire(state);
     if (state.over && !overAt) finish(); // süre doldu: aynı karede, dokunuştan önce
-    const ended = home.hidden && state.over && performance.now() - overAt >= L.RESTART_MS;
+    const ended = mode !== 'journey' && home.hidden && state.over && performance.now() - overAt >= L.RESTART_MS;
     homeButton.hidden = !ended;
     shareButton.hidden = !ended;
+    if (mode === 'journey' && home.hidden && state.over && !shown && !anyPanel() && performance.now() - overAt >= (state.won ? HOP_MS : LOSE_MS)) showResult();
+    if (caught) { caught.t += dt; if (caught.t > CATCH_S) caught = null; }
     for (const p of pieces) { p.v += 1400 * dt; p.h -= p.v * dt; }
     pieces = pieces.filter((p) => toY(p.h) < viewH + BH);
     cam += (camTarget() - cam) * Math.min(1, dt * 6);
@@ -796,11 +842,236 @@
     return small;
   }
 
+  // ---- yolculuk hedefleri ----
+  function leaf(x, y) { oval(x, y, 7, 4, '#5da23a', -0.5); }
+  const GOAL_ART = {
+    apple(x, y) { circle(x - 5, y, 11, '#d8362f'); circle(x + 5, y, 11, '#e8483f'); rect(x - 1, y - 17, 3, 8, 1, '#6b4423'); leaf(x + 7, y - 14); circle(x + 6, y - 4, 3, '#ffffff88'); },
+    pear(x, y) { oval(x, y + 3, 13, 12, '#c6cf3e'); oval(x, y - 8, 8, 10, '#c6cf3e'); rect(x - 1, y - 24, 3, 8, 1, '#6b4423'); leaf(x + 7, y - 21); circle(x + 4, y, 3, '#ffffff77'); },
+    cherry(x, y) { rect(x - 7, y - 16, 2, 14, 1, '#4c7a2a'); rect(x + 5, y - 16, 2, 14, 1, '#4c7a2a'); circle(x - 7, y + 1, 9, '#b81f3a'); circle(x + 7, y + 3, 9, '#d12c48'); circle(x + 4, y, 2.5, '#ffffff99'); leaf(x, y - 17); },
+    hive(x, y) { for (const [dy, rx] of [[-12, 9], [-4, 13], [4, 14], [12, 10]]) oval(x, y + dy, rx, 6, dy % 8 ? '#e9ab2c' : '#f4c14a'); circle(x, y + 6, 4, '#5a3a10'); oval(x + 19, y - 8, 4, 3, '#2b2b2b'); oval(x + 19, y - 12, 3, 2, '#ffffffcc'); },
+    kitten(x, y) {
+      shape([[x - 13, y - 6], [x - 11, y - 20], [x - 3, y - 11]], '#e8913c');
+      shape([[x + 13, y - 6], [x + 11, y - 20], [x + 3, y - 11]], '#e8913c');
+      circle(x, y - 2, 13, '#f2a24a');
+      oval(x, y + 3, 7, 5, '#fff1dc');
+      circle(x - 5, y - 4, 3, '#2b1d17'); circle(x + 5, y - 4, 3, '#2b1d17');
+      circle(x - 4, y - 5, 1, '#fff'); circle(x + 6, y - 5, 1, '#fff');
+      circle(x, y + 1, 2, '#e06b7a');
+    },
+  };
+
+  // Hedef boşta durmaz: yerden yükselen ağacın dalındadır (meyve dala asılı, yavru kedi dalda oturur).
+  function tree(gx, gy, sits) {
+    const trunk = 352, branch = sits ? gy + 15 : gy - 24;
+    shape([[trunk - 9, ground() + cam + 6], [trunk - 5, gy - 50], [trunk + 9, gy - 50], [trunk + 14, ground() + cam + 6]], '#7a5230');
+    for (const [dx, dy, r] of [[2, -62, 30], [-24, -50, 22], [24, -46, 24], [-44, -38, 14]]) circle(trunk + dx, branch + dy + 14, r, dx % 4 ? '#5c9a3a' : '#6fae45');
+    shape([[trunk, branch - 7], [gx - 16, branch - 2], [gx - 16, branch + 3], [trunk, branch + 9]], '#7a5230');
+    leaf(gx - 18, branch - 4);
+  }
+
+  // Hedef ekranda kalır: uzaktayken üst yazıların altında durur.
+  const goalY = () => Math.max(toY((level().height + 1) * BH + 14), 215 + safeTop);
+
+  function smallCanvas(paint) {
+    const small = document.createElement('canvas');
+    small.width = 96; small.height = 96;
+    const game = ctx;
+    ctx = small.getContext('2d');
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    paint();
+    ctx = game;
+    return small;
+  }
+
+  // ---- yolculuk ekranları ----
+  const anyPanel = () => [panel, settingsPanel, modePanel, mapPanel, choicePanel, levelPanel, resultPanel, shopPanel].some((p) => !p.hidden);
+  const STARS = (n) => '★'.repeat(n).padEnd(3, '☆');
+  const element = (tag, text, className) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (className) e.className = className;
+    return e;
+  };
+  const tapped = () => performance.now() - modesAt >= GUARD_MS; // ekran açılır açılmaz gelen ikinci dokunuş sayılmaz
+
+  function show(screen) {
+    for (const p of [modePanel, mapPanel, choicePanel, levelPanel, resultPanel, shopPanel, panel, settingsPanel]) p.hidden = p !== screen;
+    modesAt = performance.now();
+    home.inert = true;
+  }
+
+  function openChoice() {
+    show(choicePanel);
+    $('yolculukYazi').textContent = `Bölüm ${J.current(trip)} · ★ ${J.total(trip)}/${J.LEVELS.length * 3}`;
+  }
+
+  // Durakların haritadaki yeri (yüzde, piksel): aşağıdan yukarı kıvrılan yol.
+  const SPOT = (i) => ({ x: [50, 76, 62, 30, 24, 50, 76, 64, 34, 50][i], y: 1110 - i * 116 });
+
+  function openMap(walkFrom) {
+    show(mapPanel);
+    const next = J.current(trip), got = J.total(trip);
+    $('haritaDurum').textContent = `★ ${got}/${J.LEVELS.length * 3} · 🍀 ${P.balance(progress)}`;
+    const done = trip.medals.every((m) => m);
+    $('kapi').textContent = done && got >= J.NEXT_GATE ? '🔓 Rüzgârlı Tepe kapısı açıldı! Yeni bölümler yakında.'
+      : `🔒 Rüzgârlı Tepe (yakında) · Kapı için 10 bölüm ve ★ ${J.NEXT_GATE} gerekir. Sende ★ ${got}`;
+    const points = J.LEVELS.map((_, i) => SPOT(i));
+    $('yolCizgi').innerHTML = `<svg viewBox="0 0 100 1180" preserveAspectRatio="none"><polyline points="${points.map((p) => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#e8cf8f" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><polyline points="${points.map((p) => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#fff8" stroke-width="3" stroke-dasharray="8 10" vector-effect="non-scaling-stroke"/></svg>`;
+    $('duraklar').replaceChildren(...J.LEVELS.map((def, i) => {
+      const button = element('button');
+      button.type = 'button';
+      button.disabled = !J.unlocked(trip, def.n);
+      button.className = def.n === next && !trip.medals[i] ? 'sirada' : '';
+      button.style.left = points[i].x + '%';
+      button.style.top = points[i].y + 'px';
+      const kind = def.kind === 'time' ? '⏱ ' : def.kind === 'final' ? '🐾 ' : def.kind === 'narrow' ? '↔ ' : '';
+      button.append(element('b', button.disabled ? '🔒' : def.n), element('span', trip.medals[i] ? STARS(trip.medals[i]) : ''), element('small', kind + def.name));
+      button.addEventListener('click', () => { if (tapped()) openLevel(def.n); });
+      return button;
+    }));
+    const walker = $('gezgin');
+    walker.replaceChildren(preview(progress.sheep, false, progress.worn));
+    const place = (n) => { walker.style.left = points[n - 1].x + '%'; walker.style.top = points[n - 1].y + 'px'; };
+    const focus = () => { const node = $('duraklar').children[next - 1]; if (node && node.scrollIntoView) node.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+    if (walkFrom && walkFrom !== next) { // koyun yeni durağa yürür
+      place(walkFrom);
+      walker.className = 'yuruyor';
+      setTimeout(() => { place(next); focus(); }, 350);
+      setTimeout(() => { walker.className = ''; }, 2000);
+      [0, 0.3, 0.6, 0.9, 1.2, 1.5].forEach((d) => tone(420, 0.06, 'triangle', 0.35 + d));
+    } else {
+      walker.className = '';
+      place(next);
+      setTimeout(focus, 0);
+    }
+  }
+
+  function openLevel(n) {
+    if (!J.unlocked(trip, n)) return;
+    levelNo = n;
+    const def = level();
+    if (n >= J.HELPER_FROM && G.gift(wallet)) store('balyaGelir', wallet);
+    show(levelPanel);
+    $('bolumBaslik').textContent = `Bölüm ${n}` + (def.kind === 'time' ? ' · Süreli' : def.kind === 'narrow' ? ' · Dar balya' : def.kind === 'final' ? ' · Final' : '');
+    $('bolumResim').replaceChildren(smallCanvas(() => GOAL_ART[def.goal](24, 26)));
+    $('bolumHedef').textContent = `${def.height} balya diz: ${def.name}` + (def.time ? ` · ${def.time} saniye` : '');
+    $('bolumKosul').replaceChildren(
+      element('li', '★☆☆  Bölümü bitir'),
+      element('li', `★★☆  ${def.silver} tam isabet`),
+      element('li', `★★★  ${def.goldAt} tam isabet, yardımcısız`));
+    $('bolumNot').textContent = n === J.HELPER_FROM ? 'Yeni: Keçi yardımı! Balyayı ıskalarsan keçi yakalar, bölüm baştan başlamaz. Sana 3 tane hediye.' : def.gold.length ? 'Altın balyaya tam isabet 2 isabet sayılır.' : '';
+    showHelpers();
+  }
+
+  function showHelpers() {
+    const usable = G.ITEMS.filter((i) => i.id !== 'devam' && (i.id !== 'keci' || levelNo >= J.HELPER_FROM));
+    $('yardimcilar').replaceChildren(...usable.map((item) => {
+      const have = wallet.items[item.id], on = picked[item.id] && have > 0;
+      const button = element('button');
+      button.type = 'button';
+      button.disabled = !have;
+      button.setAttribute('aria-pressed', String(on));
+      button.append(element('span', `${item.name}: ${item.about}`), element('b', !have ? 'Yok' : on ? `✓ ${have}` : `${have} adet`));
+      button.addEventListener('click', () => { picked[item.id] = !picked[item.id]; showHelpers(); });
+      return button;
+    }));
+  }
+
+  function playLevel(n) {
+    if (!J.unlocked(trip, n)) return;
+    mode = 'journey';
+    levelNo = n;
+    wakeAudio();
+    reset();
+    show(null);
+    home.inert = false;
+    home.hidden = true;
+    soundButton.hidden = false;
+  }
+
+  function showResult() {
+    shown = true;
+    const def = level(), won = state.won;
+    show(resultPanel);
+    $('sonucBaslik').textContent = won ? (def.kind === 'final' ? `${def.name} kurtuldu!` : `Bölüm ${levelNo} tamam!`)
+      : def.time && !state.timeLeft ? 'Süre doldu!' : 'Kule yıkıldı!';
+    $('yildizlar').replaceChildren(...[1, 2, 3].map((i) => {
+      const star = element('span', '★', won && medal >= i ? 'dolu' : '');
+      star.style.animationDelay = `${0.3 + i * 0.45}s`;
+      if (won && medal >= i) { tone(440 + i * 220, 0.3, 'sine', 0.3 + i * 0.45); }
+      return star;
+    }));
+    const missing = medal === 1 ? def.silver - state.perfects : def.goldAt - state.perfects;
+    $('sonucNot').textContent = !won ? `${state.count}/${def.height} balya · ${def.height - state.count} balya kalmıştı`
+      : medal === 3 ? `Kusursuz! ${state.perfects} tam isabet`
+      : missing > 0 ? `${medal + 1} yıldız için ${missing} tam isabet daha gerekiyordu` : '3 yıldız için yardımcısız bitir';
+    $('sonucOdul').textContent = reward ? `🍀 +${reward}` : '';
+    const next = $('sonraki'), go = $('devam');
+    next.hidden = !won;
+    $('paylasSonuc').hidden = !won;
+    $('paylasSonuc').textContent = 'Paylaş';
+    go.hidden = won || state.revived;
+    go.textContent = wallet.items.devam ? `Devam et (${wallet.items.devam} hakkın var)` : `Devam et · 🍀 ${G.ITEMS.find((i) => i.id === 'devam').price}`;
+    go.disabled = !wallet.items.devam && P.balance(progress) < G.ITEMS.find((i) => i.id === 'devam').price;
+    const colors = ['#ffc814', '#e8483f', '#6fae3f', '#4f9bd9', '#ff8fb0'];
+    $('konfeti').replaceChildren(...(won ? Array.from({ length: 16 + medal * 14 }, (_, i) => {
+      const bit = element('i');
+      bit.style.left = `${(i * 37) % 100}%`;
+      bit.style.background = colors[i % colors.length];
+      bit.style.animationDelay = `${(i % 12) * 0.12}s`;
+      return bit;
+    }) : []));
+    if (won) buzz([30, 60, 30, 60, 80]);
+  }
+
+  function carryOn() {
+    if (!tapped()) return;
+    if (!wallet.items.devam && !G.buy(wallet, progress, 'devam')) return;
+    if (!L.revive(state)) return;
+    G.use(wallet, 'devam');
+    store('balyaGelir', wallet); save();
+    shown = false; overAt = 0;
+    show(null);
+    home.inert = false;
+    startedAt = performance.now();
+  }
+
+  // ---- dükkân ----
+  function openShop(from) {
+    shopBack = from;
+    show(shopPanel);
+    fillShop();
+  }
+
+  function fillShop() {
+    $('kasa').textContent = `Kasanda 🍀 ${P.balance(progress)}`;
+    const row = (label, price, disabled, onTap) => {
+      const button = element('button');
+      button.type = 'button';
+      button.disabled = disabled;
+      button.append(element('span', label), element('b', price));
+      button.addEventListener('click', () => { if (tapped()) { onTap(); store('balyaGelir', wallet); save(); fillShop(); } });
+      return button;
+    };
+    $('urunler').replaceChildren(...G.ITEMS.map((i) =>
+      row(`${i.name}: ${i.about} (sende ${wallet.items[i.id]})`, `🍀 ${i.price}`, P.balance(progress) < i.price, () => G.buy(wallet, progress, i.id))));
+    $('paketler').replaceChildren(...G.PACKS.map((p) => {
+      const taken = p.once && wallet.bought.includes(p.id);
+      return row(p.name, taken ? 'Alındı' : testShop ? 'Dene' : 'Yakında', taken || !testShop, () => G.purchase(wallet, progress, p.id));
+    }), row('Koleksiyon paketi: özel koyun ve aksesuarlar', 'Yakında', true, () => {}));
+  }
+
+  function closeShop() {
+    if (shopBack === 'level') openLevel(levelNo);
+    else if (shopBack === 'map') openMap();
+    else showHome();
+  }
+
   // Yedi günlük seri: dolu kutular girilen günler, 7. gün +3.
   function showLogin() {
     const run = progress.login.run, filled = ((run - 1) % 7) + 1;
     const title = document.createElement('b');
-    title.textContent = `Giriş serisi: ${run} gün` + (loginGain ? ` · bugün ★ +${loginGain}` : '');
+    title.textContent = `Giriş serisi: ${run} gün` + (loginGain ? ` · bugün 🍀 +${loginGain}` : '');
     const row = document.createElement('div');
     row.className = 'gunler';
     row.append(...Array.from({ length: 7 }, (_, i) => {
@@ -870,6 +1141,10 @@
 
   // Günün kulesinde günün en iyisi, diğer modlarda biten turun skoru paylaşılır.
   function shareScore(label, id, day) {
+    if (id === 'journey') {
+      send(label, `🌾 Balya Kulesi · Yolculukta ${levelNo}. bölümü ${medal} yıldızla geçtim. Sen geçebilir misin?`);
+      return;
+    }
     const [y, m, d] = day.split('-');
     const name = M.LIST.find((x) => x.id === id).name;
     const what = id === 'daily' ? `${name} ${d}.${m}.${y}: ${M.bestOf(modes, 'daily', day)} puan` : `${name}: ${L.score(state)} puan`;
@@ -880,6 +1155,7 @@
     mode = 'classic';
     reset();
     modePanel.hidden = true;
+    mapPanel.hidden = choicePanel.hidden = levelPanel.hidden = resultPanel.hidden = shopPanel.hidden = true;
     shareButton.hidden = true;
     panel.hidden = true;
     home.hidden = false;
@@ -890,11 +1166,11 @@
     const today = todayKey(), goal = P.goal(today), daily = P.today(progress, today);
     showLogin();
     document.getElementById('paylasYazi').textContent = 'Paylaş';
-    document.getElementById('yildiz').textContent = `★ ${progress.stars} toplam · ${P.balance(progress)} harcanabilir`;
+    document.getElementById('yildiz').textContent = `★ ${J.total(trip)}/${J.LEVELS.length * 3} · 🍀 ${P.balance(progress)}`;
     const card = document.getElementById('hedef');
     card.className = daily.done ? 'tamam' : '';
     const title = document.createElement('b');
-    title.textContent = daily.done ? 'Günün görevi tamamlandı ✓' : 'Günün görevi · ★ +1';
+    title.textContent = daily.done ? 'Günün görevi tamamlandı ✓' : 'Günün görevi · 🍀 +1';
     const detail = daily.done ? 'Yarın yeni görev gelir.' : `${goal.text} (${Math.min(daily.have, goal.target)}/${goal.target})`;
     const bar = document.createElement('div'), fill = document.createElement('i');
     bar.className = 'cubuk';
@@ -927,17 +1203,17 @@
     const animal = (a) => {
       const locked = !P.unlocked(progress, a.id);
       // Yalnızca sıradaki hayvanın kaç yıldız istediği görünür.
-      const label = !locked ? a.name : a === next ? `??? · ★ ${progress.stars}/${a.stars}` : '???';
+      const label = !locked ? a.name : a === next ? `??? · 🍀 ${progress.stars}/${a.stars}` : '???';
       return card(preview(a.id, locked, progress.worn), label, progress.sheep === a.id, locked, () => P.choose(progress, a.id));
     };
     for (const [id, kind] of [['liste', 'sheep'], ['keciler', 'goat']]) {
       document.getElementById(id).replaceChildren(...P.ANIMALS.filter((a) => a.kind === kind).map(animal));
     }
-    document.getElementById('bakiye').textContent = `Harcanabilir: ★ ${P.balance(progress)}`;
+    document.getElementById('bakiye').textContent = `Harcanabilir: 🍀 ${P.balance(progress)}`;
     document.getElementById('aksesuarlar').replaceChildren(...P.ACCESSORIES.map((a) => {
       const owned = progress.owned.includes(a.id), worn = progress.worn[a.slot] === a.id;
       const asking = !owned && armed && armed.key === a.id;
-      const label = asking ? `Emin misin? ★ ${a.price}` : `${a.name} · ${worn ? 'Takılı ✓' : owned ? 'Tak' : '★ ' + a.price}`;
+      const label = asking ? `Emin misin? 🍀 ${a.price}` : `${a.name} · ${worn ? 'Takılı ✓' : owned ? 'Tak' : '🍀 ' + a.price}`;
       const picture = preview(progress.sheep, false, { ...NOTHING, [a.slot]: a.id });
       return card(picture, label, worn, !owned && P.balance(progress) < a.price, () => {
         if (owned || confirmed(a.id)) P.tapAccessory(progress, a.id);
@@ -945,6 +1221,48 @@
     }));
     panel.hidden = false;
     home.inert = true;
+  }
+
+  function hud() {
+    text(String(L.score(state)), L.WORLD / 2, 70, 58, '#fff');
+    const clockText = mode === 'time' ? `Süre ${Math.ceil(state.timeLeft)} · ` : '';
+    text(`${clockText}Rekor: ${modeBest()}`, L.WORLD / 2, 100, 18, '#fff');
+    if (messageLeft > 0 && !state.over) text(message, L.WORLD / 2, 134, 24, '#fff');
+    if (toastLeft > 0 && !state.over) text(toast, L.WORLD / 2, 162, 22, '#fff');
+    if (state.over) {
+      rect(50, 150, 260, 215, 18, '#fffaf0');
+      text(mode === 'time' && !state.timeLeft ? 'Süre doldu' : 'Oyun bitti', 180, 195, 28);
+      text('Skor: ' + L.score(state), 180, 235, 22);
+      text(message || 'Rekor: ' + modeBest(), 180, 263, 16);
+      text(M.medalText(mode, L.score(state)), 180, 288, 15);
+      if (outOfTries()) text('Yarın yeni kule', 180, 335, 18);
+      else if (performance.now() - overAt >= L.RESTART_MS) {
+        rect(95, 307, 170, 40, 20, '#6fae3f');
+        text(mode === 'daily' ? `Tekrar (${M.triesLeft(modes, runDay)} hak)` : 'Tekrar oyna', 180, 334, 18, '#fff');
+      }
+    }
+  }
+
+  function journeyHud() {
+    const def = level();
+    text(`${state.count}/${def.height}`, L.WORLD / 2, 70, 52, '#fff');
+    text(`Bölüm ${levelNo} · ${def.name}` + (def.time ? ` · ${Math.ceil(state.timeLeft)} sn` : ''), L.WORLD / 2, 99, 18, '#fff');
+    text(`İsabet ${state.perfects} · ★★ ${def.silver} · ★★★ ${def.goldAt}`, L.WORLD / 2, 121, 15, '#fff');
+    if (messageLeft > 0 && !state.over) text(message, L.WORLD / 2, 150, 22, '#fff');
+    if (toastLeft > 0 && !state.over) text(toast, L.WORLD / 2, 176, 18, '#fff');
+    if (caught) text('Keçi kurtardı!', L.WORLD / 2, 215, 34, '#fff');
+    if (levelNo >= J.HELPER_FROM && !state.over) { // büyük keçi rozeti, sol altta
+      const y = viewH - safeTop - 78, ready = state.helper;
+      rect(6, y, 168, 68, 18, ready ? '#fffaf0' : '#d8d2c4');
+      ctx.save();
+      ctx.globalAlpha = ready ? 1 : 0.35;
+      ctx.translate(38, y + 56);
+      ctx.scale(0.95, 0.95);
+      sheep(0, 0, 'goat', true, NOTHING);
+      ctx.restore();
+      text(ready ? 'Keçi hazır' : state.helped ? 'Kullanıldı' : 'Keçi yok', 120, y + 30, 16);
+      text(ready ? '1 ıskayı kurtarır' : '', 120, y + 48, 11);
+    }
   }
 
   function draw() {
@@ -959,7 +1277,23 @@
 
     const top = state.stack[state.stack.length - 1];
     const topHeight = state.stack.length * BH;
-    sheep(top.x + top.w / 2, toY(topHeight), progress.sheep);
+    let sx = top.x + top.w / 2, sy = toY(topHeight);
+    if (mode === 'journey') {
+      tree(GOAL_X, goalY(), level().goal === 'kitten');
+      GOAL_ART[level().goal](GOAL_X, goalY());
+      if (state.won) { // koyun hedefe zıplar
+        const p = Math.min((performance.now() - overAt) / HOP_MS, 1);
+        sx += (GOAL_X - 48 - sx) * p;
+        sy += (goalY() + 24 - sy) * p - Math.sin(p * Math.PI) * 60;
+      }
+    }
+    sheep(sx, sy, progress.sheep);
+    if (caught) { // keçi koşup balyayı yakalar, sonra götürür
+      const p = caught.t / CATCH_S, run = Math.min(p / 0.35, 1), leave = Math.max(0, (p - 0.65) / 0.35);
+      const gx = -50 + (caught.x + 50) * run - leave * 260, gy = toY(caught.h) + 40 - Math.sin(run * Math.PI) * 30;
+      bale(gx - 45, caught.h - 6 + (toY(caught.h) - gy), 90, 3, false);
+      ctx.save(); ctx.translate(gx, gy); ctx.scale(1.3, 1.3); sheep(0, 0, 'goat', true, NOTHING); ctx.restore();
+    }
 
     if (!home.hidden) return; // ana sayfada yalnızca manzara ve koyun
 
@@ -978,23 +1312,8 @@
     if (state.count === 0 && !state.over && !falling) text('Bırakmak için dokun', L.WORLD / 2, toY(-48), 21, '#fff');
     ctx.save();
     ctx.translate(0, safeTop); // üst yazılar çentiğin altında kalır
-    text(String(L.score(state)), L.WORLD / 2, 70, 58, '#fff');
-    const clockText = mode === 'time' ? `Süre ${Math.ceil(state.timeLeft)} · ` : '';
-    text(`${clockText}Rekor: ${modeBest()}`, L.WORLD / 2, 100, 18, '#fff');
-    if (messageLeft > 0 && !state.over) text(message, L.WORLD / 2, 134, 24, '#fff');
-    if (toastLeft > 0 && !state.over) text(toast, L.WORLD / 2, 162, 22, '#fff');
-    if (state.over) {
-      rect(50, 150, 260, 215, 18, '#fffaf0');
-      text(mode === 'time' && !state.timeLeft ? 'Süre doldu' : 'Oyun bitti', 180, 195, 28);
-      text('Skor: ' + L.score(state), 180, 235, 22);
-      text(message || 'Rekor: ' + modeBest(), 180, 263, 16);
-      text(M.medalText(mode, L.score(state)), 180, 288, 15);
-      if (outOfTries()) text('Yarın yeni kule', 180, 335, 18);
-      else if (performance.now() - overAt >= L.RESTART_MS) {
-        rect(95, 307, 170, 40, 20, '#6fae3f');
-        text(mode === 'daily' ? `Tekrar (${M.triesLeft(modes, runDay)} hak)` : 'Tekrar oyna', 180, 334, 18, '#fff');
-      }
-    }
+    if (mode === 'journey') journeyHud();
+    else hud();
     ctx.restore();
   }
 
@@ -1009,7 +1328,7 @@
 
   canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.isPrimary) tap(); });
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || e.target.tagName === 'BUTTON' || !home.hidden || !panel.hidden || !settingsPanel.hidden) return;
+    if (e.code !== 'Space' || e.target.tagName === 'BUTTON' || !home.hidden || anyPanel()) return;
     e.preventDefault();
     if (!e.repeat) tap();
   });
@@ -1029,14 +1348,29 @@
       return;
     }
     const tries = modes.daily; // harcanan günlük haklar sıfırlamayla geri gelmez
-    best = 0; days = {}; progress = P.newProgress(); modes = M.parse(null);
-    try { for (const key of ['balyaRekor', 'balyaGunler', 'balyaIlerleme', 'balyaModlar']) localStorage.removeItem(key); } catch (e) { /* depolama kapalı */ }
+    best = 0; days = {}; progress = P.newProgress(); modes = M.parse(null); trip = J.parse(null); wallet = G.parse(null);
+    try { for (const key of ['balyaRekor', 'balyaGunler', 'balyaIlerleme', 'balyaModlar', 'balyaYolculuk', 'balyaGelir']) localStorage.removeItem(key); } catch (e) { /* depolama kapalı */ }
     if (tries.used) { modes.daily = { ...tries, best: 0 }; store('balyaModlar', modes); }
     showHome();
   });
   sheepButton.addEventListener('click', () => { armed = null; sheepButton.blur(); openPanel(); });
   document.getElementById('kapat').addEventListener('click', () => { showHome(); });
-  document.getElementById('oyna').addEventListener('click', (e) => { e.currentTarget.blur(); openModes(); });
+  $('oyna').addEventListener('click', (e) => { e.currentTarget.blur(); openChoice(); });
+  $('yolculukSec').addEventListener('click', () => { if (tapped()) openMap(); });
+  $('secimKapat').addEventListener('click', () => { showHome(); });
+  $('basla').addEventListener('click', () => { if (tapped()) playLevel(levelNo); });
+  $('bolumGeri').addEventListener('click', () => openMap());
+  $('bolumDukkan').addEventListener('click', () => openShop('level'));
+  $('haritaDukkan').addEventListener('click', () => openShop('map'));
+  $('dukkan').addEventListener('click', () => openShop('home'));
+  $('dukkanKapat').addEventListener('click', closeShop);
+  $('sonraki').addEventListener('click', () => { if (tapped()) { const from = levelNo; showHome(); openMap(from); } });
+  $('tekrar').addEventListener('click', () => { if (tapped()) { showHome(); openLevel(levelNo); } });
+  $('sonucHarita').addEventListener('click', () => { if (tapped()) { showHome(); openMap(); } });
+  $('devam').addEventListener('click', carryOn);
+  $('paylasSonuc').addEventListener('click', () => shareScore($('paylasSonuc'), 'journey', runDay));
+  $('digerModlar').addEventListener('click', (e) => { e.currentTarget.blur(); choicePanel.hidden = true; openModes(); });
+  $('haritaKapat').addEventListener('click', () => { showHome(); });
   document.getElementById('modKapat').addEventListener('click', () => { showHome(); });
   shareButton.addEventListener('click', () => { shareButton.blur(); shareScore(shareButton, mode, runDay); });
   document.getElementById('paylasOyun').addEventListener('click', () => {
@@ -1046,7 +1380,10 @@
   homeButton.addEventListener('click', () => { homeButton.blur(); showHome(); });
   // Android geri tuşu (MainActivity çağırır): false dönerse uygulama arka plana alınır.
   window.oyunGeri = () => {
-    if (home.hidden || !modePanel.hidden || !panel.hidden || !settingsPanel.hidden) { showHome(); return true; }
+    if (!shopPanel.hidden) { closeShop(); return true; }
+    if (!levelPanel.hidden || !resultPanel.hidden) { showHome(); openMap(); return true; }
+    if (home.hidden && mode === 'journey') { showHome(); openMap(); return true; }
+    if (home.hidden || anyPanel()) { showHome(); return true; }
     return false;
   };
   window.addEventListener('resize', resize);

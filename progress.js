@@ -29,7 +29,7 @@
   const newProgress = () => ({
     stars: 0, sheep: 'white',
     daily: { day: '', have: 0, done: false }, login: { day: '', run: 0 },
-    spent: 0, owned: [], worn: bare(),
+    spent: 0, bought: 0, owned: [], worn: bare(),
   });
 
   // ---- günün görevi: her gün tek görev ----
@@ -80,7 +80,8 @@
     return true;
   }
 
-  const balance = (p) => p.stars - p.spent;
+  // stars: kazanılan yonca (hayvanları açar). bought: satın alınan yonca (yalnızca harcanır).
+  const balance = (p) => p.stars + (p.bought || 0) - p.spent;
 
   // Sahip olunmayanı satın alır; olanı takar ya da çıkarır.
   function tapAccessory(p, id) {
@@ -112,7 +113,8 @@
       delete p.streak; delete p.lastDone; // eski görev serisi
       if (!p.login || typeof p.login.day !== 'string' || !count(p.login.run)) p.login = newProgress().login;
       p.owned = Array.isArray(p.owned) ? p.owned.filter(item) : [];
-      if (!count(p.spent) || p.spent > p.stars) p.spent = 0;
+      if (!count(p.bought)) p.bought = 0;
+      if (!count(p.spent) || p.spent > p.stars + p.bought) p.spent = 0;
       const worn = bare();
       for (const slot of Object.keys(worn)) {
         const id = p.worn && p.worn[slot];
