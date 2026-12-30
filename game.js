@@ -1092,7 +1092,10 @@
   }
 
   // ---- dükkân ----
-  const TABS = [['koyun', 'sekmeKoyun'], ['sus', 'sekmeSus'], ['yardim', 'sekmeYardim'], ['yonca', 'sekmeYonca']];
+  // Parayla satış bağlanana kadar paket sekmesi gizlidir (yalnızca deneme adresinde görünür).
+  const packs = testShop || !!window.SATIS_ACIK;
+  const TABS = [['koyun', 'sekmeKoyun'], ['sus', 'sekmeSus'], ['yardim', 'sekmeYardim'], ['yonca', 'sekmeYonca']].filter(([id]) => id !== 'yonca' || packs);
+  $('sekmeYonca').hidden = !packs;
 
   function openShop(from, which = 'yardim') {
     shopBack = from;

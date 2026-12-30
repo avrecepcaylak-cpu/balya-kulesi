@@ -213,11 +213,11 @@
   .ustsira h2 { margin: 0; font-size: 21px; font-weight: 900; }
   .ustsira button { border: 0; border-radius: 20px; padding: 12px 17px; background: #f5e4bf; color: #4a3414; font: 800 16px system-ui, sans-serif; }
   #kasa { margin: 0; font-size: 13px; white-space: nowrap; }
-  .sekmeler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .sekmeler { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 8px; }
   .sekmeler button { --renk: #6fae3f; display: flex; flex-direction: column; align-items: center; padding: 8px 2px; border: 3px solid var(--renk); border-radius: 16px; background: #fff; color: #4a3414; font: 900 14px system-ui, sans-serif; }
   .sekmeler i { font-style: normal; font-size: 24px; line-height: 1.2; }
   .sekmeler button[aria-pressed="true"] { background: var(--renk); color: #fff; box-shadow: 0 4px 0 #0003; }
-  #sekmeSus { --renk: #e8598f; } #sekmeYardim { --renk: #ee8a1e; } #sekmeYonca { --renk: #1f9e8a; }
+  .sekmeler button[hidden] { display: none; } #sekmeSus { --renk: #e8598f; } #sekmeYardim { --renk: #ee8a1e; } #sekmeYonca { --renk: #1f9e8a; }
   .dukkan h3 { font-size: 17px; text-align: left; margin: 14px 2px 4px; }
   .dukkan .urun { border-radius: 20px; box-shadow: 0 4px 0 #d9bd85; padding: 8px; }
   .dukkan .urun b { font-size: 15px; } .dukkan .urun button { padding: 11px 4px; font-size: 14px; }
@@ -354,6 +354,7 @@
     <p class="not">Balya Kulesi, Zelpi Studio tarafından Türkiye'de geliştirilen, çiftlik hayatından esinlenen bağımsız bir oyundur.</p>
     <h3>Gizlilik</h3>
     <p class="not">Hesap açılmaz, reklam yoktur, kişisel veri toplanmaz. Kayıtların yalnızca bu cihazda tutulur.</p>
+    <p class="not"><a href="https://avrecepcaylak-cpu.github.io/balya-kulesi/gizlilik.html" target="_blank" rel="noopener">Gizlilik metninin tamamı</a></p>
     <h3>Emeği geçenler</h3>
     <p class="not">Zelpi Studio. Oyun içi çizimler ve sesler bu oyun için kodla üretilmiştir.</p>
     <button id="hakkindaKapat" class="genis ana" type="button">Geri</button>
@@ -377,7 +378,8 @@
   <div class="yukleme"><i></i></div>
 </div>
 <script>window.OYUN_LINKI = 'https://avrecepcaylak-cpu.github.io/balya-kulesi/'; // paylaşımlara eklenir
-  window.MAGAZA_YAYINDA = false; // Play Store'da yayınlanınca true yap: uygulaması olmayan mağazaya gider</script>
+  window.MAGAZA_YAYINDA = false; // Play Store'da yayınlanınca true yap: uygulaması olmayan mağazaya gider
+  window.SATIS_ACIK = false; // ödeme altyapısı bağlanınca true yap: parayla satılan paketler görünür</script>
 <script src="logic.js"></script>
 <script src="progress.js"></script>
 <script src="records.js"></script>
