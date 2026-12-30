@@ -12,7 +12,7 @@
 <style>
   :root { --ust: env(safe-area-inset-top, 0px); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0f4; }
-  canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; user-select: none; }
+  #oyun { display: block; width: 100vw; height: 100dvh; touch-action: none; user-select: none; } /* yalnızca oyun alanı: diğer resimlerde kaydırma açık */
   #ses { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top) + 10px); right: 10px; border: 0; border-radius: 20px;
          padding: 8px 14px; font: 600 14px system-ui, sans-serif; background: #fffc; color: #4a3414; }
   #ana, .panel { position: fixed; inset: 0; overflow: auto; display: flex; box-sizing: border-box;
@@ -29,11 +29,11 @@
                text-shadow: 0 2px 0 #7a4a12, 2px 0 0 #7a4a12, -2px 0 0 #7a4a12, 0 -2px 0 #7a4a12, 0 5px 0 #7a4a1255; }
   .baslik h1 span { color: #ffd23f; }
   #yildiz { display: inline-block; margin: 9px 0 0; padding: 3px 12px; border-radius: 20px; background: #fffd; font-weight: 800; font-size: 12px; }
-  #secili { height: 76px; } #secili canvas { display: block; margin: 0 auto; width: 84px; height: 76px; }
-  button.genis.oyna { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 22px;
+  #secili { height: 76px; } #secili canvas { display: block; margin: 0 auto; width: 90px; height: 76px; }
+  button.genis.oyna { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; padding: 16px; font-size: 26px; border-radius: 19px;
                       background: linear-gradient(#8ccc52, #5c9a30); box-shadow: 0 5px 0 #3f6e1f; }
   button.genis.oyna:active { transform: translateY(3px); box-shadow: 0 2px 0 #3f6e1f; }
-  .oyna svg { width: 22px; height: 22px; }
+  .oyna svg { width: 27px; height: 27px; }
   .kutu { border: 2px solid #e9d3a8; }
   .cubuk { height: 6px; margin-top: 6px; border-radius: 4px; background: #00000017; overflow: hidden; }
   .cubuk i { display: block; height: 100%; background: #6fae3f; }
@@ -45,6 +45,10 @@
                  font: 800 16px system-ui, sans-serif; background: #f5e4bf; color: #4a3414; }
   button.genis.ana { background: #6fae3f; color: #fff; font-size: 20px; }
   button.genis:disabled { opacity: .5; }
+  #meydanPuan { margin: 0 0 10px; font-size: 64px; font-weight: 900; line-height: 1.1; color: #c4620a; text-align: center; }
+  #meydanMod { text-align: center; margin: 0; }
+  #meydanPanel .genis { width: 100%; margin-top: 8px; }
+  .ikili:has(> [hidden]) { grid-template-columns: 1fr; }
   .ikili { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #hedef { margin-top: 8px; padding: 7px 10px; border-radius: 14px; background: #fff0c2; font-size: 13px; }
   #hedef.tamam { background: #e2f3d4; }
@@ -66,35 +70,50 @@
            font: 600 13px system-ui, sans-serif; }
   .secim b { display: block; font-size: 23px; }
   .secim.yolculuk { background: linear-gradient(#8ccc52, #4f8a28); box-shadow: 0 5px 0 #3f6e1f; }
-  .secim.digerleri { background: linear-gradient(#6fbdf0, #3a86c0); box-shadow: 0 5px 0 #2b6590; }
+  .secim.klasik { background: linear-gradient(#f4bd3c, #c98a14); box-shadow: 0 5px 0 #8c5f0a; }
+  .secim.zaman { background: linear-gradient(#f08a5c, #c85228); box-shadow: 0 5px 0 #8f3616; }
   .panel.harita { flex-direction: column; align-items: center; background: linear-gradient(#8fd0f4, #bfe3a0 30%, #86bc55); }
+  .panel.harita:not([hidden]) { padding: 0; overflow-x: hidden; }
   .harita > * { flex: none; width: 100%; max-width: 340px; }
-  .harita .ust { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .harita .ust button, .harita .ust span { border: 0; border-radius: 18px; padding: 8px 12px; background: #fffaf0f2; color: #4a3414; font: 800 13px system-ui, sans-serif; }
-  #kapi { box-sizing: border-box; margin-top: 12px; padding: 10px; border: 3px dashed #7a5a2a; border-radius: 18px; background: #fffaf0e6; text-align: center; font-weight: 800; font-size: 13px; }
-  #yol { position: relative; height: 1180px; }
-  #yolCizgi, #yolCizgi svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .harita .ust { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 6px; box-sizing: border-box; max-width: 480px; padding: calc(env(safe-area-inset-top) + 10px) 10px 0; }
+  .harita .ust button, .harita .ust span { border: 0; border-radius: 20px; padding: 9px 12px; background: #fffaf0f2; color: #4a3414; font: 800 13px system-ui, sans-serif; box-shadow: 0 3px 8px #0003; }
+  .harita .ust button { padding: 12px 17px; font-size: 16px; }
+  #kapi { box-sizing: border-box; width: calc(100% - 24px); margin-top: 10px; padding: 10px; border: 3px dashed #7a5a2a; border-radius: 18px; background: #fffaf0e6; text-align: center; font-weight: 800; font-size: 13px; }
+  #yol { position: relative; max-width: 480px; aspect-ratio: 360 / 7050; margin-top: 8px; }
+  #yolCizgi { position: absolute; inset: 0; } #yolCizgi canvas { position: absolute; top: 0; height: 100%; }
   #duraklar button { position: absolute; transform: translate(-50%, -50%); width: 104px; border: 0; background: none; padding: 0; font: 800 12px system-ui, sans-serif; color: #3a2a0a; }
   #duraklar b { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; border: 4px solid #fff; background: #e0a92e; color: #fff; font-size: 22px; box-shadow: 0 5px 0 #0004; }
   #duraklar span { display: block; margin-top: 4px; font-size: 20px; letter-spacing: 1px; color: #ffc400; text-shadow: 0 1px 0 #6b4a00; }
   #duraklar small { display: inline-block; padding: 2px 7px; border-radius: 10px; background: #fffaf0e6; }
   #duraklar .sirada b { background: #5c9a30; animation: nabiz 1.1s ease-in-out infinite; }
   #duraklar button:disabled b { background: #9a9a8c; box-shadow: none; }
+  @media (max-width: 360px) { #duraklar b { width: 46px; height: 46px; font-size: 18px; } #duraklar span { font-size: 15px; margin-top: 2px; } #duraklar small { font-size: 11px; } }
   @keyframes nabiz { 50% { transform: scale(1.14); box-shadow: 0 0 0 9px #fff8; } }
-  #gezgin { position: absolute; z-index: 2; width: 74px; height: 66px; margin: -96px 0 0 -37px; pointer-events: none; transition: left 1.6s ease-in-out, top 1.6s ease-in-out; }
-  #gezgin canvas { width: 74px; height: 66px; }
+  #gezgin { position: absolute; z-index: 2; width: 78px; height: 66px; margin: -92px 0 0 -39px; pointer-events: none; transition: left 1.6s ease-in-out, top 1.6s ease-in-out; }
+  #gezgin canvas { width: 78px; height: 66px; }
   #gezgin.yuruyor canvas { animation: adim .4s ease-in-out infinite; }
   @keyframes adim { 50% { transform: translateY(-9px) rotate(4deg); } }
-  .harita .bolge { text-align: center; margin-bottom: 16px; }
-  #bolumResim canvas { display: block; margin: 0 auto; width: 72px; height: 72px; }
+  #bolumResim { font-size: 52px; line-height: 1.2; }
   #bolumHedef { margin: 2px 0; font-weight: 800; }
+  #bolumNot { padding: 8px 10px; border: 2px dashed #b98a3a; border-radius: 14px; background: #fff3cf; font-weight: 700; cursor: pointer; }
   #bolumKosul { list-style: none; margin: 6px 0; padding: 8px 10px; border-radius: 14px; background: #fff; font-size: 13px; line-height: 1.8; text-align: left; }
-  #yardimcilar button, #urunler button, #paketler button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 8px 10px; border: 2px solid #e9d3a8; border-radius: 14px; background: #fff; color: inherit; text-align: left; font: 600 12px system-ui, sans-serif; }
+  #yardimcilar button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 8px 10px; border: 2px solid #e9d3a8; border-radius: 14px; background: #fff; color: inherit; text-align: left; font: 600 12px system-ui, sans-serif; }
   #yardimcilar button[aria-pressed="true"] { border-color: #6fae3f; background: #e2f3d4; }
-  #yardimcilar button b, #urunler button b, #paketler button b { font-size: 14px; white-space: nowrap; }
-  #yardimcilar button:disabled, #urunler button:disabled, #paketler button:disabled { opacity: .5; }
+  #yardimcilar button b { font-size: 14px; white-space: nowrap; }
+  .raf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .urun { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px; border: 2px solid #e9d3a8; border-radius: 16px; background: #fff; }
+  .urun.secili { border-color: #6fae3f; background: #eef8e4; }
+  .urun canvas { width: 130px; height: 110px; cursor: pointer; }
+  .urun b { font-size: 13px; } .urun small { font-size: 11px; color: #6b5a3a; }
+  .urun button { width: 100%; margin-top: auto; border: 0; border-radius: 12px; padding: 8px 4px; background: #6fae3f; color: #fff; font: 800 12px system-ui, sans-serif; }
+  .urun button:disabled { opacity: .5; }
+  #deneme canvas { display: block; width: 130px; height: 110px; margin: 0 auto; }
+  #dukkanNot { min-height: 16px; margin: 4px 0; font-weight: 700; font-size: 13px; color: #a3342a; }
+  #canSure { font-weight: 800; font-size: 18px; margin: 4px 0; }
   #kasa { font-weight: 800; margin: 0 0 4px; }
-  .panel.sonuc { background: #1c1206d9; }
+  .panel.sonuc { background: #1c1206d9; padding-top: 13vh; }
+  .sonuc .kart { max-width: 364px; padding: 20px 18px; }
+  .sonuc .genis { padding: 14px; font-size: 18px; }
   .sonuc .kart { animation: gel .45s cubic-bezier(.2, 1.6, .4, 1); border: 4px solid #ffc814; position: relative; }
   @keyframes gel { from { transform: scale(.5); opacity: 0; } }
   .sonuc h2 { font-size: 26px; }
@@ -107,20 +126,101 @@
   #konfeti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
   #konfeti i { position: absolute; top: -20px; width: 9px; height: 15px; animation: yag 2.6s linear both; }
   @keyframes yag { to { transform: translateY(105vh) rotate(720deg); } }
-  #modlar button { display: grid; grid-template-columns: 46px 1fr; column-gap: 10px; align-items: center; width: 100%; margin-top: 8px;
-                   padding: 9px 10px; border: 2px solid #e9d3a8; border-radius: 16px; background: #fff; color: inherit;
-                   font: 12px/1.35 system-ui, sans-serif; text-align: left; box-shadow: 0 3px 0 #e9d3a8; }
-  #modlar .simge { grid-row: span 3; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: #fff; }
-  #modlar .simge svg { width: 28px; height: 28px; }
-  .simge.classic { background: #e0a92e; } .simge.daily { background: #4f9bd9; } .simge.time { background: #e0663f; } .simge.master { background: #7b5ab5; }
-  #modlar b { font-size: 16px; } #modlar small { font-weight: 700; color: #8a6a2c; }
-  #modlar button:disabled { opacity: .5; }
-  #paylas { position: fixed; z-index: 1; left: calc(50% - 165px); width: 160px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 16px; white-space: nowrap; }
+  #paylas, #anasayfa { box-shadow: 0 3px 0 #d9bd85; }
+  #paylas { padding-left: 2px; padding-right: 2px; position: fixed; z-index: 1; left: calc(50% - 165px); width: 160px; bottom: calc(env(safe-area-inset-bottom) + 18px); font-size: 15px; white-space: nowrap; }
   #paylas:not([hidden]) ~ #anasayfa { left: calc(50% + 5px); transform: none; width: 160px; } /* yan yana */
   .not { margin: 10px 0 0; font-size: 12px; line-height: 1.5; }
   #anasayfa { position: fixed; z-index: 1; left: 50%; transform: translateX(-50%); width: 180px;
               bottom: calc(env(safe-area-inset-bottom) + 18px); }
-  #ana[hidden], .panel[hidden], #devam[hidden], #sonraki[hidden], #paylasSonuc[hidden], #anasayfa[hidden], #paylas[hidden], #paylasMod[hidden], #ses[hidden] { display: none; }
+  #ana[hidden], .panel[hidden], #devam[hidden], #araKayit[hidden], #sonraki[hidden], #paylasSonuc[hidden], #meydanUygulama[hidden], #anasayfa[hidden], #paylas[hidden], #ses[hidden], #acilis[hidden], #marka[hidden] { display: none; }
+  #marka { position: fixed; inset: 0; z-index: 10; background: #f8f7f3; transition: opacity .4s; }
+  #marka { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .logo { position: relative; flex: none; width: min(100vw, 62vh); aspect-ratio: 768 / 1376; animation: suzul 2.6s ease-in-out both; }
+  .logo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+  .logo .im { clip-path: inset(29% 0 44% 0); transform-origin: 50% 43%; animation: pat .9s cubic-bezier(.2, 1.8, .4, 1) both; }
+  .logo .ad { clip-path: inset(56% 0 30% 0); animation: yuksel .6s .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .logo .alt { clip-path: inset(80% 0 10% 0); animation: beliri .5s 1.1s both; }
+  .logo .parilti { position: absolute; left: 18%; top: 31%; width: 64%; height: 41%; mix-blend-mode: soft-light; background: linear-gradient(105deg, #0000 40%, #fff 50%, #0000 60%) 140% 0 / 300% 100% no-repeat; animation: parla 1s 1.15s ease-in-out both; }
+  .logo b { position: absolute; font-size: 22px; color: #ff9a4a; animation: isilti 1.1s .6s ease-in-out both; }
+  .logo b:nth-of-type(2) { color: #2fbfa8; animation-delay: .85s; } .logo b:nth-of-type(3) { animation-delay: 1.1s; } .logo b:nth-of-type(4) { color: #2fbfa8; animation-delay: 1.35s; }
+  #marka .nokta { position: absolute; bottom: 7%; display: flex; gap: 9px; }
+  #marka .nokta i { width: 9px; height: 9px; border-radius: 50%; background: #ff7a5c; animation: atla .8s ease-in-out infinite; }
+  #marka .nokta i:nth-child(2) { background: #2fbfa8; animation-delay: .13s; } #marka .nokta i:nth-child(3) { background: #2b3350; animation-delay: .26s; }
+  @keyframes pat { from { transform: scale(.2) rotate(-35deg); opacity: 0; } }
+  @keyframes yuksel { from { transform: translateY(46px); opacity: 0; } }
+  @keyframes beliri { from { opacity: 0; } }
+  @keyframes suzul { from { transform: scale(.94); } to { transform: scale(1.05); } }
+  @keyframes parla { to { background-position: -40% 0; } }
+  @keyframes isilti { 0%, 100% { transform: scale(0) rotate(0); opacity: 0; } 50% { transform: scale(1.2) rotate(90deg); opacity: 1; } }
+  @keyframes atla { 50% { transform: translateY(-8px); } }
+  #marka.gidiyor { opacity: 0; pointer-events: none; }
+  #hakkindaPanel img { display: block; width: 200px; height: 200px; margin: 6px auto; object-fit: cover; object-position: 50% 52%; border-radius: 18px; }
+  /* açılış */
+  #acilis { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: system-ui, sans-serif; color: #fff;
+            background: radial-gradient(circle at 50% 36%, #fff6c8 0, #ffd35a 14%, #6fbdf0 46%, #3a86c0 100%); transition: opacity .45s; }
+  #acilis.gidiyor { opacity: 0; pointer-events: none; }
+  #acilisKoyun canvas { width: 200px; height: 170px; display: block; animation: zipla 1s cubic-bezier(.3, 1.6, .5, 1) both; }
+  #acilisKoyun canvas, .balyalar i, .yukleme i { animation-delay: 2.6s !important; animation-fill-mode: both !important; }
+  .balyalar i:nth-child(2) { animation-delay: 2.7s !important; } .balyalar i:nth-child(3) { animation-delay: 2.8s !important; }
+  @keyframes zipla { from { transform: translateY(-220px); opacity: 0; } }
+  .balyalar { display: flex; flex-direction: column; align-items: center; margin-top: -22px; }
+  .balyalar i { width: 150px; height: 30px; border-radius: 9px; background: linear-gradient(#f8d668, #e0a92e 45%, #b9821c); box-shadow: inset 30px 0 0 -24px #9a6226, inset -30px 0 0 -24px #9a6226, 0 3px 0 #0003; animation: otur .5s ease-out both; }
+  .balyalar i:nth-child(2) { width: 170px; animation-delay: .1s; } .balyalar i:nth-child(3) { width: 190px; animation-delay: .2s; }
+  @keyframes otur { from { transform: translateX(-60px); opacity: 0; } }
+  #acilis h1 { margin: 22px 0 0; font-size: 52px; font-weight: 900; line-height: 1; text-shadow: 0 3px 0 #7a4a12, 3px 0 0 #7a4a12, -3px 0 0 #7a4a12, 0 -3px 0 #7a4a12, 0 8px 0 #7a4a1266; }
+  #acilis h1 span { color: #ffd23f; }
+  #acilis p { margin: 14px 0 0; font-weight: 800; letter-spacing: 3px; font-size: 13px; }
+  .yukleme { width: 170px; height: 8px; margin-top: 18px; border-radius: 5px; background: #0003; overflow: hidden; }
+  .yukleme i { display: block; height: 100%; background: #fff; animation: dolum 1.8s ease-in-out both; }
+  @keyframes dolum { from { width: 0; } to { width: 100%; } }
+  /* ana sayfa */
+  #ana #yildiz { font-size: 15px; padding: 5px 14px; }
+  #ana #seri, #ana #hedef { font-size: 14.5px; }
+  #ana h3 { font-size: 15px; } #rekorlar div { font-size: 12px; } #rekorlar b { font-size: 17px; }
+  #secimKapat, #ayarKapat, #hakkindaKapat, #canKapat, #bolumGeri { font-size: 18px; padding: 14px; }
+  #sandikAna { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 12px; padding: 8px 10px; border: 3px solid #e9d3a8; border-radius: 18px; background: #fff; color: #8a7a5c; font: 900 17px system-ui, sans-serif; text-align: left; }
+  #sandikAna canvas { flex: none; width: 76px; height: 64px; }
+  #sandikAna.hazir canvas { animation: salla 1.3s ease-in-out infinite; }
+  @keyframes salla { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-9deg) scale(1.08); } 80% { transform: rotate(9deg) scale(1.08); } 90% { transform: rotate(-5deg); } }
+  #sandikPerde { position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1c1206e6; font-family: system-ui, sans-serif; color: #fff; }
+  #sandikPerde[hidden] { display: none; }
+  .sandik { position: relative; width: 190px; height: 150px; margin-top: 60px; animation: titre .7s ease-in-out; }
+  .sandik .isik { position: absolute; left: -85px; top: -135px; width: 360px; height: 360px; border-radius: 50%; background: repeating-conic-gradient(#ffe68055 0 12deg, #ffe68000 12deg 30deg); -webkit-mask: radial-gradient(#000 20%, #0000 68%); mask: radial-gradient(#000 20%, #0000 68%); opacity: 0; animation: don 6s linear infinite, belir .4s .7s forwards; }
+  .sandik .govde, .sandik .kapak { position: absolute; left: 0; width: 190px; box-sizing: border-box; border: 5px solid #5a3414; background: linear-gradient(90deg, #0000 17%, #ffc814 17% 25%, #0000 25% 75%, #ffc814 75% 83%, #0000 83%), linear-gradient(#c8813c, #8c5220); }
+  .sandik .govde { bottom: 0; height: 90px; border-radius: 8px 8px 18px 18px; }
+  .sandik .govde::after { content: ''; position: absolute; left: 50%; top: -12px; width: 30px; height: 36px; margin-left: -15px; border-radius: 8px; border: 4px solid #8a6000; box-sizing: border-box; background: #ffd23f; }
+  .sandik .kapak { top: 4px; height: 62px; border-radius: 80px 80px 6px 6px / 46px 46px 6px 6px; transform-origin: 10% 100%; animation: ac .5s .7s cubic-bezier(.3, 1.7, .5, 1) forwards; }
+  .sandik span { position: absolute; left: 76px; top: 50px; font-size: 38px; opacity: 0; animation: firla 1.3s .8s cubic-bezier(.2, .9, .4, 1) forwards; }
+  @keyframes titre { 20%, 60% { transform: rotate(-6deg); } 40%, 80% { transform: rotate(6deg); } }
+  @keyframes ac { to { transform: translateY(-34px) rotate(-24deg); } }
+  @keyframes firla { 0% { opacity: 0; transform: translate(0, 20px) scale(.3); } 35% { opacity: 1; } 100% { opacity: 1; transform: translate(var(--x), var(--y)) scale(1.15) rotate(var(--d)); } }
+  @keyframes don { to { transform: rotate(360deg); } }
+  @keyframes belir { to { opacity: 1; } }
+  #sandikSonuc { margin: 46px 0 0; font-size: 30px; font-weight: 900; color: #ffd23f; opacity: 0; animation: belir .4s 1.2s forwards; }
+  #sandikAna.hazir { border-color: #e8a50c; background: linear-gradient(#ffe680, #ffc814); color: #4a2a00; animation: nabiz2 1.3s ease-in-out infinite; }
+  @keyframes nabiz2 { 50% { transform: scale(1.035); } }
+  #ana .kart { border-radius: 28px; box-shadow: 0 16px 40px #0006, inset 0 0 0 2px #fff8; }
+  .altmenu { grid-template-columns: repeat(3, 1fr) !important; }
+  .altmenu button { color: #fff !important; font-size: 13px !important; padding: 10px 2px !important; }
+  #dukkan { background: linear-gradient(#ffa53c, #e8741a) !important; box-shadow: 0 4px 0 #a84e0a !important; }
+  #paylasOyun { background: linear-gradient(#5cb8f0, #2f86c8) !important; box-shadow: 0 4px 0 #1f5f92 !important; }
+  #ayarlar { background: linear-gradient(#a98ad8, #7b5ab5) !important; box-shadow: 0 4px 0 #523a80 !important; }
+  /* dükkân: tam ekran, sabit başlık, büyük renkli sekmeler */
+  #dukkanPanel:not([hidden]) { padding: 0; display: block; background: linear-gradient(#cdeefb, #f5e4bf 40%, #e9d3a8); }
+  .kart.dukkan { max-width: 420px; margin: 0 auto; min-height: 100%; box-sizing: border-box; padding: 0 12px 24px; border-radius: 0; background: transparent; box-shadow: none; }
+  .dukkan .bas { position: sticky; top: 0; z-index: 3; margin: 0 -12px; padding: calc(env(safe-area-inset-top) + 8px) 10px 2px; background: #fffaf0; border-radius: 0 0 22px 22px; box-shadow: 0 4px 14px #0002; }
+  .ustsira { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .ustsira h2 { margin: 0; font-size: 21px; font-weight: 900; }
+  .ustsira button { border: 0; border-radius: 20px; padding: 12px 17px; background: #f5e4bf; color: #4a3414; font: 800 16px system-ui, sans-serif; }
+  #kasa { margin: 0; font-size: 13px; white-space: nowrap; }
+  .sekmeler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .sekmeler button { --renk: #6fae3f; display: flex; flex-direction: column; align-items: center; padding: 8px 2px; border: 3px solid var(--renk); border-radius: 16px; background: #fff; color: #4a3414; font: 900 14px system-ui, sans-serif; }
+  .sekmeler i { font-style: normal; font-size: 24px; line-height: 1.2; }
+  .sekmeler button[aria-pressed="true"] { background: var(--renk); color: #fff; box-shadow: 0 4px 0 #0003; }
+  #sekmeSus { --renk: #e8598f; } #sekmeYardim { --renk: #ee8a1e; } #sekmeYonca { --renk: #1f9e8a; }
+  .dukkan h3 { font-size: 17px; text-align: left; margin: 14px 2px 4px; }
+  .dukkan .urun { border-radius: 20px; box-shadow: 0 4px 0 #d9bd85; padding: 8px; }
+  .dukkan .urun b { font-size: 15px; } .dukkan .urun button { padding: 11px 4px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -134,33 +234,30 @@
       <div id="secili"></div>
     </header>
     <button id="oyna" class="genis ana oyna" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Oyna</span></button>
+    <button id="sandikAna" type="button"></button>
     <div id="seri" class="kutu"></div>
     <div id="hedef" class="kutu"></div>
-    <h3>Klasik rekorların</h3>
+    <h3>🏆 Klasik rekorların</h3>
     <div id="rekorlar"></div>
     <nav class="altmenu">
-      <button id="koyunlar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Hayvanlar</button>
       <button id="dukkan" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg>Dükkân</button>
       <button id="paylasOyun" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg><span id="paylasYazi">Paylaş</span></button>
       <button id="ayarlar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>Ayarlar</button>
     </nav>
   </div>
 </main>
+<div id="sandikPerde" role="status" hidden>
+  <div class="sandik"><i class="isik"></i><i class="govde"></i><span style="--x:-110px;--y:-120px;--d:-30deg">🍀</span><span style="--x:100px;--y:-135px;--d:25deg">🍀</span><span style="--x:-50px;--y:-175px;--d:-10deg">✨</span><span style="--x:55px;--y:-90px;--d:15deg">✨</span><i class="kapak"></i></div>
+  <p id="sandikSonuc"></p>
+</div>
 <button id="paylas" class="genis ana" type="button" hidden>Skoru paylaş</button>
 <button id="anasayfa" class="genis" type="button" hidden>Ana sayfa</button>
-<div id="modPanel" class="panel" role="dialog" aria-modal="true" aria-label="Oyun modu" hidden>
-  <div class="kart">
-    <h2>Oyun modu seç</h2>
-    <div id="modlar"></div>
-    <button id="paylasMod" class="genis" type="button" hidden></button>
-    <button id="modKapat" class="genis ana" type="button">Geri</button>
-  </div>
-</div>
 <div id="secimPanel" class="panel" role="dialog" aria-modal="true" aria-label="Oyun seç" hidden>
   <div class="kart">
     <h2>Ne oynayalım?</h2>
+    <button id="klasikSec" class="secim klasik" type="button"><b>Klasik</b><span id="klasikYazi"></span></button>
+    <button id="zamanSec" class="secim zaman" type="button"><b>Zamana karşı</b><span id="zamanYazi"></span></button>
     <button id="yolculukSec" class="secim yolculuk" type="button"><b>Yolculuk</b><span id="yolculukYazi"></span></button>
-    <button id="digerModlar" class="secim digerleri" type="button"><b>Diğer modlar</b><span>Klasik, Günün kulesi, Zamana karşı, Usta</span></button>
     <button id="secimKapat" class="genis" type="button">Geri</button>
   </div>
 </div>
@@ -168,8 +265,18 @@
   <div class="ust"><button id="haritaKapat" type="button" aria-label="Geri">‹ Geri</button><span id="haritaDurum"></span><button id="haritaDukkan" type="button">Dükkân</button></div>
   <div id="kapi"></div>
   <div id="yol"><div id="yolCizgi"></div><div id="duraklar"></div><div id="gezgin"></div></div>
-  <h3 class="bolge">Elma Bahçesi</h3>
 </div>
+<div id="meydanPanel" class="panel" role="dialog" aria-modal="true" aria-label="Meydan okuma" hidden>
+  <div class="kart">
+    <h2>Meydan okuma!</h2>
+    <p id="meydanMod" class="not"></p>
+    <p id="meydanPuan"></p>
+    <button id="meydanGec" class="genis ana" type="button">Rakibini geç</button>
+    <button id="meydanOyna" class="genis" type="button">Oyna</button>
+    <button id="meydanUygulama" class="genis" type="button" hidden>Uygulamada aç</button>
+  </div>
+</div>
+
 <div id="bolumPanel" class="panel" role="dialog" aria-modal="true" aria-label="Bölüm" hidden>
   <div class="kart">
     <h2 id="bolumBaslik"></h2>
@@ -190,34 +297,37 @@
     <p id="sonucNot"></p>
     <p id="sonucOdul"></p>
     <button id="sonraki" class="genis ana" type="button">Haritada ilerle</button>
+    <button id="araKayit" class="genis ana" type="button" hidden></button>
     <button id="devam" class="genis ana" type="button"></button>
     <button id="tekrar" class="genis" type="button">Tekrar dene</button>
     <div class="ikili"><button id="sonucHarita" class="genis" type="button">Harita</button><button id="paylasSonuc" class="genis" type="button">Paylaş</button></div>
   </div>
 </div>
 <div id="dukkanPanel" class="panel" role="dialog" aria-modal="true" aria-label="Dükkân" hidden>
-  <div class="kart">
-    <h2>Dükkân</h2>
-    <p id="kasa"></p>
+  <div class="kart dukkan">
+    <div class="bas">
+      <div class="ustsira"><button id="dukkanKapat" type="button">‹ Geri</button><h2>Dükkân</h2><p id="kasa"></p></div>
+      <nav class="sekmeler">
+        <button id="sekmeKoyun" type="button"><i>🐑</i>Koyunlar</button>
+        <button id="sekmeSus" type="button"><i>🎀</i>Süsler</button>
+        <button id="sekmeYardim" type="button"><i>🧰</i>Yardım</button>
+        <button id="sekmeYonca" type="button"><i>🍀</i>Yonca</button>
+      </nav>
+      <p id="dukkanNot"></p>
+    </div>
+    <div id="deneme"></div>
     <div id="urunler"></div>
-    <h3>Yonca paketleri</h3>
-    <div id="paketler"></div>
-    <p class="not">Yonca; günlük girişten, günün görevinden ve bölümleri bitirerek de kazanılır.</p>
-    <button id="dukkanKapat" class="genis ana" type="button">Geri</button>
+    <p class="not">Sekmeler arasında sağa sola kaydırarak da geçebilirsin.</p>
   </div>
 </div>
-<div id="panel" class="panel" role="dialog" aria-modal="true" aria-label="Hayvanlar" hidden>
+<div id="canPanel" class="panel" role="dialog" aria-modal="true" aria-label="Canlar" hidden>
   <div class="kart">
-    <h2>Koyunlar</h2>
-    <p class="not" style="margin:0 0 10px">Kazandığın toplam yonca arttıkça sırayla ortaya çıkarlar.</p>
-    <div id="liste" class="izgara"></div>
-    <h2 style="margin-top:14px">Keçiler</h2>
-    <p class="not" style="margin:0 0 8px">Bütün koyunlardan sonra gelirler.</p>
-    <div id="keciler" class="izgara"></div>
-    <h2 style="margin-top:14px">Aksesuarlar</h2>
-    <p id="bakiye" class="not" style="margin:0 0 8px"></p>
-    <div id="aksesuarlar" class="izgara"></div>
-    <button id="kapat" class="genis ana" type="button">Geri</button>
+    <h2>Canların bitti</h2>
+    <p id="canSure"></p>
+    <p class="not">Her can 1 saatte dolar. Beklemeyi seçersen ücretsizdir.</p>
+    <p id="canBakiye" class="not"></p>
+    <div id="canSecenek"></div>
+    <button id="canKapat" class="genis ana" type="button">Haritaya dön</button>
   </div>
 </div>
 <div id="ayarPanel" class="panel" role="dialog" aria-modal="true" aria-label="Ayarlar" hidden>
@@ -225,22 +335,58 @@
     <h2>Ayarlar</h2>
     <button id="sesAyar" class="genis" type="button"></button>
     <button id="titresimAyar" class="genis" type="button"></button>
+    <button id="hakkinda" class="genis" type="button">ℹ Hakkında</button>
     <button id="sifirla" class="genis" type="button">İlerlemeyi sıfırla</button>
     <h3>Nasıl oynanır?</h3>
-    <p class="not" style="margin:0 0 8px">Yolculuk: istenen sayıda balyayı diz, koyun hedefe ulaşsın. Bitirmek 1 yıldız; balyaların %40'ı tam isabetse 2, %60'ı tam isabetse ve yardımcı kullanmadıysan 3 yıldız. Yardımcılar Dükkân'dan yonca ile alınır.</p>
+    <p class="not" style="margin:0 0 8px">Yolculuk: istenen sayıda balyayı diz. Kule yükseldikçe sallanır; çok eğri dizersen devrilir. Bitirmek 1 yıldız; balyaların %40'ı tam isabetse 2, %65'i tam isabetse ve yardımcı kullanmadıysan 3 yıldız. 3 canın var; boşa giden balya 1 can götürür, her can 1 saatte dolar. Bölümden yonca yalnızca ilk kez 3 yıldız alınca kazanılır. Koyunlar, süsler ve yardımcılar Dükkân'da.</p>
     <p class="not" style="margin:0">Balyayı bırakmak için dokun. Taşan kısım kesilir. Tam ortaya denk getir, üst üste 3 kez yaparsan balya büyür. Altın balya +3, tam oturtursan +8 puan verir; kargayı tam isabetle kovala. Her gün girişte 1, günün görevinde 1 yonca; 7 gün üst üste girersen 3 yonca daha.</p>
-    <p class="not">Modlar: Klasik; Günün kulesi (herkese aynı sürprizler, günde 3 hak); Zamana karşı (60 saniye, tam isabet +1 sn, ıskalamak -5 sn); Usta (dar, hızlı, büyüme yok, tam isabet +1 puan). Her modda bronz, gümüş ve altın madalya hedefi vardır. Günün görevi her modda sayılır.</p>
+    <p class="not">Modlar: Klasik (ıskalayana kadar diz); Zamana karşı (60 saniye, tam isabet +1 sn, ıskalama -5 sn); Yolculuk (60 bölüm, 6 diyar). Yıldızlar yalnızca yeni diyarın kapısını açar.</p>
     <p class="not">Rekorlar, yıldızlar ve yoncalar yalnızca bu cihazda saklanır.</p>
     <button id="ayarKapat" class="genis ana" type="button">Geri</button>
   </div>
 </div>
-<script>window.OYUN_LINKI = 'https://avrecepcaylak-cpu.github.io/balya-kulesi/'; // paylaşımlara eklenir</script>
+<div id="hakkindaPanel" class="panel" role="dialog" aria-modal="true" aria-label="Hakkında" hidden>
+  <div class="kart">
+    <h2>Balya Kulesi</h2>
+    <p id="surum" class="not"></p>
+    <img src="icons/zelpi.jpg" alt="Zelpi Studio">
+    <h3>Biz kimiz?</h3>
+    <p class="not">Balya Kulesi, Zelpi Studio tarafından Türkiye'de geliştirilen, çiftlik hayatından esinlenen bağımsız bir oyundur.</p>
+    <h3>Gizlilik</h3>
+    <p class="not">Hesap açılmaz, reklam yoktur, kişisel veri toplanmaz. Kayıtların yalnızca bu cihazda tutulur.</p>
+    <h3>Emeği geçenler</h3>
+    <p class="not">Zelpi Studio. Oyun içi çizimler ve sesler bu oyun için kodla üretilmiştir.</p>
+    <button id="hakkindaKapat" class="genis ana" type="button">Geri</button>
+  </div>
+</div>
+<div id="marka">
+  <div class="logo">
+    <img class="im" src="icons/zelpi.jpg" alt="Zelpi Studio">
+    <img class="ad" src="icons/zelpi.jpg" alt="">
+    <img class="alt" src="icons/zelpi.jpg" alt="">
+    <i class="parilti"></i>
+    <b style="left:28%;top:34%">✦</b><b style="left:73%;top:33%">✦</b><b style="left:76%;top:50%">✦</b><b style="left:22%;top:52%">✦</b>
+  </div>
+  <div class="nokta"><i></i><i></i><i></i></div>
+</div>
+<div id="acilis" role="img" aria-label="Balya Kulesi açılıyor">
+  <div id="acilisKoyun"></div>
+  <div class="balyalar"><i></i><i></i><i></i></div>
+  <h1>Balya <span>Kulesi</span></h1>
+  <p>Diz · Yükselt · Kurtar</p>
+  <div class="yukleme"><i></i></div>
+</div>
+<script>window.OYUN_LINKI = 'https://avrecepcaylak-cpu.github.io/balya-kulesi/'; // paylaşımlara eklenir
+  window.MAGAZA_YAYINDA = false; // Play Store'da yayınlanınca true yap: uygulaması olmayan mağazaya gider</script>
 <script src="logic.js"></script>
 <script src="progress.js"></script>
 <script src="records.js"></script>
 <script src="modes.js"></script>
 <script src="journey.js"></script>
-<script src="gelir.js"></script>
+<script src="dukkan.js"></script>
+<script src="cizim.js"></script>
+<script src="ufuk.js"></script>
+<script src="manzara.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

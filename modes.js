@@ -5,7 +5,7 @@
     { id: 'classic', name: 'Klasik', about: 'Iskalayana kadar diz, rekorunu kır.' },
     { id: 'daily', name: 'Günün kulesi', about: 'Herkese aynı sürprizler. Günde 3 hak, skorunu paylaş.' },
     { id: 'time', name: 'Zamana karşı', about: '60 saniye. Tam isabet +1\u00a0sn, ıskalama -5\u00a0sn.' },
-    { id: 'master', name: 'Usta', about: 'Dar ve hızlı balyalar. Tam isabet +1 puan.' },
+    { id: 'master', name: 'Usta', about: 'Dar, sallanan kule; hızlı, sarhoş ve balonlu balyalar.' },
   ];
 
   // Her modun bronz, gümüş ve altın puan hedefleri.
@@ -63,7 +63,16 @@
     else m[mode] = Math.max(m[mode], score);
   }
 
-  const api = { TRIES, LIST, MEDALS, medal, medalText, seeded, parse, triesLeft, useTry, bestOf, record };
+  // Paylaşım linkindeki meydan okuma: yalnızca mod ve puan taşınır, kişisel bilgi taşınmaz.
+  const RIVAL_MODES = ['classic', 'time'];
+  const challengeQuery = (mode, score) => (RIVAL_MODES.includes(mode) && score > 0 ? `meydan=${Math.floor(score)}&mod=${mode}` : '');
+  function readChallenge(link) {
+    const get = (key) => (String(link).match(new RegExp(`[?&]${key}=([^&#]*)`)) || [])[1];
+    const score = get('meydan'), mode = get('mod');
+    return /^[1-9]\d{0,3}$/.test(score) && RIVAL_MODES.includes(mode) ? { mode, score: Number(score) } : null;
+  }
+
+  const api = { challengeQuery, readChallenge, TRIES, LIST, MEDALS, medal, medalText, seeded, parse, triesLeft, useTry, bestOf, record };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Modes = api;
 })();
